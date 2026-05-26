@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chess Arena - Choose Your Battleground</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chess.js CDN for State Management & validation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'glow': 'glow 3s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        glow: {
+                            '0%': { boxShadow: '0 0 5px rgba(255, 255, 255, 0.05), 0 0 10px rgba(255, 255, 255, 0.02)' },
+                            '100%': { boxShadow: '0 0 15px rgba(255, 255, 255, 0.15), 0 0 25px rgba(255, 255, 255, 0.05)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar and ambient grid effects */
+        body {
+            background-color: #09090b;
+            background-image: 
+                radial-gradient(circle at 50% -20%, rgba(120, 119, 198, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 10% 40%, rgba(255, 255, 255, 0.01) 0%, transparent 30%),
+                radial-gradient(circle at 90% 70%, rgba(255, 255, 255, 0.01) 0%, transparent 30%);
+            overflow-x: hidden;
+        }
+        
+        .glass-panel {
+            background: rgba(18, 18, 24, 0.5);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .glass-panel-hover:hover {
+            background: rgba(24, 24, 32, 0.65);
+            border-color: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.7);
+        }
+
+        /* Chessboard custom layouts */
+        .board-square {
+            position: relative;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Chess Piece Transitions */
+        .chess-piece-svg {
+            transition: transform 0.15s ease-out, opacity 0.15s ease-out;
+            cursor: grab;
+        }
+        .chess-piece-svg:active {
+            cursor: grabbing;
+        }
+
+        /* Subtle checkerboard overlay for Chess vibe */
+        .checkerboard-overlay {
+            background-image: 
+                linear-gradient(45deg, rgba(255,255,255,0.015) 25%, transparent 25%), 
+                linear-gradient(-45deg, rgba(255,255,255,0.015) 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.015) 75%), 
+                linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.015) 75%);
+            background-size: 60px 60px;
+            background-position: 0 0, 0 30px, 30px -30px, -30px 0px;
+        }
+
+        /* Custom Scrollbar for move logs */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body class="text-zinc-100 min-h-screen flex flex-col font-sans selection:bg-white selection:text-black">
+
+    <!-- Grid Background Decorative Layer -->
+    <div class="fixed inset-0 checkerboard-overlay pointer-events-none z-0"></div>
+
+    <!-- Toast Notifications Container -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-3 max-w-sm w-full"></div>
+
+    <!-- Header / Navigation Bar -->
+    <header class="relative z-10 w-full max-w-7xl mx-auto px-6 py-6 flex justify-between items-center border-b border-zinc-900">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="backToHomepage()">
+            <div class="w-9 h-9 rounded-lg bg-white text-black flex items-center justify-center font-bold text-lg tracking-wider shadow-lg">
+                ♞
+            </div>
+            <div>
+                <span class="text-base font-semibold tracking-wider uppercase text-white">GEMINI</span>
+                <span class="text-xs block text-zinc-500 tracking-widest -mt-1 font-mono">CHESS ARENA</span>
+            </div>
+        </div>
+        <div class="flex items-center gap-6 text-sm">
+            <button onclick="backToHomepage()" class="text-zinc-400 hover:text-white transition-colors duration-200">Arenas</button>
+            <a href="#" onclick="showQuickModal('leaderboard')" class="text-zinc-400 hover:text-white transition-colors duration-200 hidden sm:inline">Leaderboard</a>
+            <a href="#" onclick="showQuickModal('api-status')" class="text-zinc-400 hover:text-white transition-colors duration-200 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Engine Online
+            </a>
+        </div>
+    </header>
+
+    <!-- VIEW 1: Homepage / Choose Your Arena -->
+    <div id="homepage-view" class="transition-opacity duration-300">
+        <main class="relative z-10 flex-grow max-w-7xl mx-auto px-6 py-12 md:py-20 w-full flex flex-col items-center">
+            
+            <!-- Hero Title Section -->
+            <div class="text-center mb-16 md:mb-24 max-w-3xl">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-xs text-zinc-400 mb-6 font-mono tracking-wide uppercase">
+                    <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span> Live Neural Networking Enabled
+                </div>
+                <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight text-white mb-6">
+                    Choose Your Arena
+                </h1>
+                <p class="text-base md:text-lg text-zinc-400 font-light leading-relaxed">
+                    Step into the nexus of machine intelligence and classical chess strategy. Configure your battlefield, challenge the Gemini neural network, or spectate high-tier LLM matches.
+                </p>
+            </div>
+
+            <!-- Arenas Grid Section -->
+            <section id="modes" class="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-20">
+                
+                <!-- CARD 1: Anonymous Battle -->
+                <div class="glass-panel glass-panel-hover rounded-2xl p-6 transition-all duration-300 flex flex-col justify-between group cursor-pointer" onclick="openArenaSetup('anonymous')">
+                    <div>
+                        <div class="flex justify-between items-start mb-6">
+                            <div class="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center justify-center group-hover:text-white group-hover:border-zinc-700 transition-colors">
+                                <i data-lucide="incognito" class="w-6 h-6"></i>
+                            </div>
+                            <span class="text-xs font-mono px-2.5 py-1 rounded-md bg-zinc-900 text-zinc-400 border border-zinc-800">Casual Mode</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2 tracking-wide">Anonymous Battle</h3>
+                        <p class="text-zinc-400 text-sm font-light leading-relaxed mb-6">
+                            Jump straight into action. Match against a Gemini AI bot immediately with no rating pressure or prior setup required. Keep it fast, simple, and clean.
+                        </p>
+                    </div>
+                    <div class="flex items-center justify-between pt-4 border-t border-zinc-900/60 mt-auto">
+                        <span class="text-xs text-zinc-500 font-mono">Instant Queue • Select Bot</span>
+                        <span class="text-sm font-medium text-white flex items-center gap-1 group-hover:translate-x-1 transition-transform duration-200">
+                            Configure <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- CARD 2: Direct Battle -->
+                <div class="glass-panel glass-panel-hover rounded-2xl p-6 transition-all duration-300 flex flex-col justify-between group cursor-pointer" onclick="openArenaSetup('direct')">
+                    <div>
+                        <div class="flex justify-between items-start mb-6">
+                            <div class="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center justify-center group-hover:text-white group-hover:border-zinc-700 transition-colors">
+                                <i data-lucide="swords" class="w-6 h-6"></i>
+                            </div>
+                            <span class="text-xs font-mono px-2.5 py-1 rounded-md bg-zinc-900 text-zinc-400 border border-zinc-800">Custom Match</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2 tracking-wide">Direct Battle</h3>
+                        <p class="text-zinc-400 text-sm font-light leading-relaxed mb-6">
+                            Create a private lobby or challenge a high-ranking engine directly. Configure time controls, choose side priorities, and test your mettle on your own terms.
+                        </p>
+                    </div>
+                    <div class="flex items-center justify-between pt-4 border-t border-zinc-900/60 mt-auto">
+                        <span class="text-xs text-zinc-500 font-mono">Custom Link • Private Lobby</span>
+                        <span class="text-sm font-medium text-white flex items-center gap-1 group-hover:translate-x-1 transition-transform duration-200">
+                            Setup Room <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- CARD 3: Spectate Battle -->
+                <div class="glass-panel glass-panel-hover rounded-2xl p-6 transition-all duration-300 flex flex-col justify-between group cursor-pointer" onclick="openArenaSetup('spectate')">
+                    <div>
+                        <div class="flex justify-between items-start mb-6">
+                            <div class="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center justify-center group-hover:text-white group-hover:border-zinc-700 transition-colors">
+                                <i data-lucide="tv" class="w-6 h-6"></i>
+                            </div>
+                            <span class="text-xs font-mono px-2.5 py-1 rounded-md bg-zinc-900 text-zinc-400 border border-zinc-800">Watch Live</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2 tracking-wide">Spectate Battle</h3>
+                        <p class="text-zinc-400 text-sm font-light leading-relaxed mb-6">
+                            Tune in to real-time clashes between different Gemini models or community-submitted chess agents. Analyze active evaluations, win rates, and depth of search.
+                        </p>
+                    </div>
+                    <div class="flex items-center justify-between pt-4 border-t border-zinc-900/60 mt-auto">
+                        <span class="text-xs text-zinc-500 font-mono">Active Rooms: 4 • AI vs AI</span>
+                        <span class="text-sm font-medium text-white flex items-center gap-1 group-hover:translate-x-1 transition-transform duration-200">
+                            Join Arena <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- CARD 4: Learn From AI -->
+                <div class="glass-panel glass-panel-hover rounded-2xl p-6 transition-all duration-300 flex flex-col justify-between group cursor-pointer" onclick="openArenaSetup('learn')">
+                    <div>
+                        <div class="flex justify-between items-start mb-6">
+                            <div class="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center justify-center group-hover:text-white group-hover:border-zinc-700 transition-colors">
+                                <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+                            </div>
+                            <span class="text-xs font-mono px-2.5 py-1 rounded-md bg-zinc-900 text-zinc-400 border border-zinc-800">Coaching</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2 tracking-wide">Learn From AI</h3>
+                        <p class="text-zinc-400 text-sm font-light leading-relaxed mb-6">
+                            Play with real-time feedback. Gemini analyzes each of your moves, highlights blunders, offers thematic lessons, and dynamically suggests tactical paths forward.
+                        </p>
+                    </div>
+                    <div class="flex items-center justify-between pt-4 border-t border-zinc-900/60 mt-auto">
+                        <span class="text-xs text-zinc-500 font-mono">Interactive Tutor • Analysis</span>
+                        <span class="text-sm font-medium text-white flex items-center gap-1 group-hover:translate-x-1 transition-transform duration-200">
+                            Start Coach <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- CARD 5: Random Mid-Game -->
+                <div class="glass-panel glass-panel-hover rounded-2xl p-6 transition-all duration-300 flex flex-col justify-between group cursor-pointer lg:col-span-1 md:col-span-2 lg:mx-0 md:max-w-md md:mx-auto w-full" onclick="openArenaSetup('midgame')">
+                    <div>
+                        <div class="flex justify-between items-start mb-6">
+                            <div class="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center justify-center group-hover:text-white group-hover:border-zinc-700 transition-colors">
+                                <i data-lucide="dices" class="w-6 h-6"></i>
+                            </div>
+                            <span class="text-xs font-mono px-2.5 py-1 rounded-md bg-zinc-900 text-zinc-400 border border-zinc-800">Scenarios</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2 tracking-wide">Random Mid-Game</h3>
+                        <p class="text-zinc-400 text-sm font-light leading-relaxed mb-6">
+                            Spawn instantly in complex mid-game tactical situations designed to push your strategic prowess. Choose to defend, attack, or find elegant forced mates.
+                        </p>
+                    </div>
+                    <div class="flex items-center justify-between pt-4 border-t border-zinc-900/60 mt-auto">
+                        <span class="text-xs text-zinc-500 font-mono">50+ Dynamic Scenarios</span>
+                        <span class="text-sm font-medium text-white flex items-center gap-1 group-hover:translate-x-1 transition-transform duration-200">
+                            Deploy Board <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Special Promotional Box: Grand Arena Watch -->
+                <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between border-dashed border-zinc-700/80 md:col-span-2 lg:col-span-1">
+                    <div class="relative overflow-hidden rounded-xl bg-zinc-950 p-5 mb-4 border border-zinc-800">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl -mr-12 -mt-12 pointer-events-none"></div>
+                        <div class="flex items-center gap-2 text-xs text-zinc-400 mb-2 font-mono">
+                            <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span> STREAMING NOW
+                        </div>
+                        <h4 class="text-md font-bold text-white mb-1">Gemini 2.5 Flash vs. Deepmind GM</h4>
+                        <p class="text-xs text-zinc-500 font-light mb-3">Grandmaster AI Exhibition. Match Score: 3.5 - 2.5</p>
+                        <div class="flex justify-between items-center bg-zinc-900 p-2.5 rounded-lg border border-zinc-800">
+                            <span class="text-xs font-mono text-zinc-400">Move 34: ♕f3+ ...</span>
+                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">White +0.8</span>
+                        </div>
+                    </div>
+                    <button onclick="launchSpectatorMode()" class="w-full bg-white hover:bg-zinc-200 text-black py-3 px-4 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 tracking-wide font-medium shadow-xl hover:shadow-white/5">
+                        <i data-lucide="play" class="w-4 h-4 fill-black"></i> Launch Spectator Mode
+                    </button>
+                </div>
+
+            </section>
+
+            <!-- Stats / Dashboard Sneak-peek section -->
+            <section class="w-full glass-panel rounded-3xl p-8 max-w-5xl mx-auto border border-zinc-800/80 mb-12">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+                    <div>
+                        <p class="text-zinc-500 text-xs uppercase tracking-widest font-mono mb-2">Total Battles Run</p>
+                        <p class="text-3xl md:text-4xl font-extrabold text-white">142,809</p>
+                    </div>
+                    <div>
+                        <p class="text-zinc-500 text-xs uppercase tracking-widest font-mono mb-2">Average Depth</p>
+                        <p class="text-3xl md:text-4xl font-extrabold text-white">28 Plies</p>
+                    </div>
+                    <div>
+                        <p class="text-zinc-500 text-xs uppercase tracking-widest font-mono mb-2">Active Spectators</p>
+                        <p class="text-3xl md:text-4xl font-extrabold text-white">4,281</p>
+                    </div>
+                    <div>
+                        <p class="text-zinc-500 text-xs uppercase tracking-widest font-mono mb-2">API Response Latency</p>
+                        <p class="text-3xl md:text-4xl font-extrabold text-white">124ms</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- VIEW 2: Active Chess Arena View (Board, move logs, indicators) -->
+    <div id="arena-view" class="hidden transition-opacity duration-300 flex-grow relative z-10">
+        <main class="max-w-7xl mx-auto px-4 py-8 md:py-12 w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- LHS: The Live Match (Board, Player profiles, State Info) -->
+            <div class="lg:col-span-7 xl:col-span-8 flex flex-col items-center">
+                
+                <!-- Opponent Card Header -->
+                <div class="w-full max-w-[500px] flex justify-between items-center bg-zinc-950/60 p-3.5 rounded-t-2xl border-t border-x border-zinc-800/60">
+                    <div class="flex items-center gap-3">
+                        <div id="opponent-avatar" class="w-8 h-8 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center font-bold text-white text-xs">
+                            🤖
+                        </div>
+                        <div>
+                            <div class="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
+                                <span id="opponent-name">Gemini 2.5 Pro</span>
+                                <span class="px-1.5 py-0.5 rounded bg-zinc-900 text-[9px] text-zinc-500 font-mono tracking-wider">AI</span>
+                            </div>
+                            <span class="text-[10px] text-zinc-500 font-mono block">Depth limit: 24 Plies • Latency: --</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="opponent-indicator-dot" class="w-2 h-2 rounded-full bg-zinc-800"></span>
+                        <div id="opponent-timer" class="font-mono text-sm font-semibold text-zinc-400 bg-zinc-900 px-2.5 py-1 rounded border border-zinc-800/80">
+                            10:00
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Arena Board Container -->
+                <div class="w-full max-w-[500px] bg-zinc-950 border border-zinc-800 shadow-2xl relative">
+                    <!-- Dynamic Chess Board (Generated via JS) -->
+                    <div id="chessboard" class="grid grid-cols-8 grid-rows-8 aspect-square w-full select-none">
+                        <!-- Squares are loaded inside script -->
+                    </div>
+                </div>
+
+                <!-- Player Card Footer -->
+                <div class="w-full max-w-[500px] flex justify-between items-center bg-zinc-950/60 p-3.5 rounded-b-2xl border-b border-x border-zinc-800/60">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-white text-black flex items-center justify-center font-bold text-xs">
+                            H
+                        </div>
+                        <div>
+                            <div class="text-xs font-semibold text-white">
+                                You (Human Contender)
+                            </div>
+                            <span id="player-rating-label" class="text-[10px] text-zinc-500 font-mono block">Rating: 1500 (Provisional)</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="player-indicator-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <div id="player-timer" class="font-mono text-sm font-semibold text-white bg-zinc-900 px-2.5 py-1 rounded border border-zinc-800/80">
+                            10:00
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Game Status Details Strip -->
+                <div class="w-full max-w-[500px] mt-4 flex items-center justify-between text-xs font-mono px-1">
+                    <div class="flex items-center gap-2 text-zinc-500">
+                        <span>Side:</span>
+                        <span id="player-side-display" class="text-zinc-300 font-bold uppercase">White</span>
+                    </div>
+                    <div class="flex items-center gap-2 text-zinc-500">
+                        <span>Move state:</span>
+                        <span id="game-status-display" class="text-zinc-300">White's Turn</span>
+                    </div>
+                    <button onclick="flipBoard()" class="text-zinc-500 hover:text-white transition-colors flex items-center gap-1">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Flip Board
+                    </button>
+                </div>
+            </div>
+
+            <!-- RHS: Game Command Logs & AI Coaching Insights -->
+            <div class="lg:col-span-5 xl:col-span-4 space-y-6">
+                
+                <!-- Match Control Actions -->
+                <div class="glass-panel rounded-2xl p-5 border border-zinc-800/60">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="text-xs font-mono uppercase tracking-widest text-zinc-400 flex items-center gap-1.5">
+                            <i data-lucide="sliders" class="w-4 h-4"></i> Battle Parameters
+                        </h4>
+                        <button onclick="backToHomepage()" class="text-xs text-zinc-500 hover:text-white transition-colors flex items-center gap-1">
+                            <i data-lucide="arrow-left" class="w-3 h-3"></i> Reselect Arena
+                        </button>
+                    </div>
+
+                    <div class="bg-zinc-950 p-4 rounded-xl border border-zinc-900 mb-4 space-y-2">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-zinc-500">Arena Mode:</span>
+                            <span id="stats-mode-display" class="text-white font-mono font-medium">Anonymous Battle</span>
+                        </div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-zinc-500">Model Assigned:</span>
+                            <span id="stats-model-display" class="text-white font-mono font-medium">Gemini 2.5 Flash</span>
+                        </div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-zinc-500">Time System:</span>
+                            <span id="stats-time-display" class="text-white font-mono font-medium">3 min + 2s</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="resignMatch()" class="bg-zinc-950 border border-zinc-800 hover:border-red-900/50 hover:bg-red-950/10 text-red-400 hover:text-red-300 py-3 rounded-xl text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-2">
+                            <i data-lucide="flag" class="w-4 h-4"></i> Resign Match
+                        </button>
+                        <button onclick="offerDraw()" class="bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white py-3 rounded-xl text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-2">
+                            <i data-lucide="handshake" class="w-4 h-4"></i> Offer Draw
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Move History Log (Dynamic Terminal view) -->
+                <div class="glass-panel rounded-2xl p-5 border border-zinc-800/60 flex flex-col h-[280px]">
+                    <div class="flex justify-between items-center mb-3">
+                        <h4 class="text-xs font-mono uppercase tracking-widest text-zinc-400 flex items-center gap-1.5">
+                            <i data-lucide="scroll-text" class="w-4 h-4"></i> Game Notation (SAN)
+                        </h4>
+                        <span id="move-counter" class="text-[10px] font-mono text-zinc-600">0 Moves</span>
+                    </div>
+
+                    <!-- Scrollable Log -->
+                    <div id="move-log-container" class="flex-grow overflow-y-auto bg-zinc-950 rounded-xl p-4 font-mono text-xs text-zinc-300 border border-zinc-900 custom-scrollbar space-y-1">
+                        <div id="empty-move-notice" class="text-zinc-600 text-center py-10 italic">
+                            No moves recorded yet.<br>Click a piece to start.
+                        </div>
+                        <div id="notation-grid" class="grid grid-cols-2 gap-y-1 text-zinc-400 hidden">
+                            <!-- Injected programmatically by js -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive Coach Console (Shown explicitly during 'Learn from AI' mode) -->
+                <div id="coach-ai-panel" class="glass-panel rounded-2xl p-5 border border-zinc-800/60">
+                    <h4 class="text-xs font-mono uppercase tracking-widest text-emerald-400 flex items-center gap-1.5 mb-3">
+                        <i data-lucide="zap" class="w-4 h-4"></i> AI Coach Real-Time Insights
+                    </h4>
+                    <p id="coach-hint-box" class="text-xs text-zinc-400 font-light leading-relaxed">
+                        Move a piece. Once you make a move, the dynamic coach will analyze position balance, threat matrices, and suggest tactical possibilities here.
+                    </p>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Backdrop / Interactive Configuration Center -->
+    <div id="arena-config-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md opacity-0 pointer-events-none transition-all duration-300 flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-xl border border-zinc-800 p-8 transform scale-95 transition-all duration-300 relative" onclick="event.stopPropagation()">
+            
+            <!-- Close Button -->
+            <button onclick="closeArenaSetup()" class="absolute top-6 right-6 text-zinc-500 hover:text-white transition-colors duration-200">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+
+            <!-- Configuration Header -->
+            <div class="mb-8">
+                <span id="arena-tag" class="text-xs font-mono px-2.5 py-1 rounded-md bg-zinc-900 text-zinc-400 border border-zinc-800 uppercase tracking-wider">Dynamic Arena</span>
+                <h2 id="arena-title" class="text-2xl font-bold text-white mt-4 tracking-tight">Configure Match</h2>
+                <p id="arena-description" class="text-zinc-400 text-sm font-light mt-1">Specify parameters to initialize the neural sandbox environments.</p>
+            </div>
+
+            <!-- Dynamic Config Form Settings -->
+            <form id="arena-form" onsubmit="handleArenaLaunch(event)" class="space-y-6">
+                
+                <!-- Gemini Engine Selection Dropdown -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-mono uppercase tracking-widest text-zinc-400 flex items-center gap-1.5">
+                        <i data-lucide="cpu" class="w-3.5 h-3.5"></i> Primary Neural Model
+                    </label>
+                    <div class="relative">
+                        <select id="gemini-model-select" class="w-full bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-white rounded-xl py-3.5 px-4 appearance-none focus:outline-none focus:border-white transition-colors text-sm cursor-pointer">
+                            <option value="gemini-2.5-flash-preview-09-2025" selected>Gemini 2.5 Flash Preview (09-2025) — Ultra fast, standard tactical play</option>
+                            <option value="gemini-2.5-pro-preview">Gemini 2.5 Pro — Deep analytical capabilities, grandmaster depth</option>
+                            <option value="gemini-1.5-flash">Gemini 1.5 Flash — Highly responsive fast-paced blitz tactics</option>
+                            <option value="gemini-1.5-pro">Gemini 1.5 Pro — Classical strategist & long-term tactical defense</option>
+                        </select>
+                        <div class="absolute inset-y-0 right-4 flex items-center pointer-events-none text-zinc-500">
+                            <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Secondary Model Selection for Spectate Mode (Initially hidden unless spectator setup) -->
+                <div id="secondary-model-container" class="space-y-2 hidden">
+                    <label class="block text-xs font-mono uppercase tracking-widest text-zinc-400 flex items-center gap-1.5">
+                        <i data-lucide="cpu" class="w-3.5 h-3.5"></i> Opponent Model (AI vs AI)
+                    </label>
+                    <div class="relative">
+                        <select id="gemini-secondary-model-select" class="w-full bg-zinc-950 border border-zinc-800 hover:border-zinc-700 text-white rounded-xl py-3.5 px-4 appearance-none focus:outline-none focus:border-white transition-colors text-sm cursor-pointer">
+                            <option value="gemini-1.5-pro">Gemini 1.5 Pro — Classical strategist & long-term tactical defense</option>
+                            <option value="gemini-2.5-pro-preview" selected>Gemini 2.5 Pro — Deep analytical capabilities, grandmaster depth</option>
+                            <option value="gemini-2.5-flash-preview-09-2025">Gemini 2.5 Flash Preview (09-2025) — Ultra fast, standard tactical play</option>
+                        </select>
+                        <div class="absolute inset-y-0 right-4 flex items-center pointer-events-none text-zinc-500">
+                            <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Match Time Options -->
+                <div id="time-controls-container" class="space-y-2">
+                    <label class="block text-xs font-mono uppercase tracking-widest text-zinc-400 flex items-center gap-1.5">
+                        <i data-lucide="timer" class="w-3.5 h-3.5"></i> Time Control
+                    </label>
+                    <div class="grid grid-cols-4 gap-3">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="time-control" value="bullet" class="peer sr-only">
+                            <div class="text-center bg-zinc-950 border border-zinc-800 text-zinc-400 peer-checked:bg-white peer-checked:text-black peer-checked:border-white rounded-xl py-3 text-xs transition-all font-mono">
+                                1 + 0<br><span class="text-[9px] opacity-70">Bullet</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="time-control" value="blitz" checked class="peer sr-only">
+                            <div class="text-center bg-zinc-950 border border-zinc-800 text-zinc-400 peer-checked:bg-white peer-checked:text-black peer-checked:border-white rounded-xl py-3 text-xs transition-all font-mono">
+                                3 + 2<br><span class="text-[9px] opacity-70">Blitz</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="time-control" value="rapid" class="peer sr-only">
+                            <div class="text-center bg-zinc-950 border border-zinc-800 text-zinc-400 peer-checked:bg-white peer-checked:text-black peer-checked:border-white rounded-xl py-3 text-xs transition-all font-mono">
+                                10 + 0<br><span class="text-[9px] opacity-70">Rapid</span>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="time-control" value="infinite" class="peer sr-only">
+                            <div class="text-center bg-zinc-950 border border-zinc-800 text-zinc-400 peer-checked:bg-white peer-checked:text-black peer-checked:border-white rounded-xl py-3 text-xs transition-all font-mono">
+                                ∞<br><span class="text-[9px] opacity-70">Untimed</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Side Selector -->
+                <div id="side-controls-container" class="space-y-2">
+                    <label class="block text-xs font-mono uppercase tracking-widest text-zinc-400 flex items-center gap-1.5">
+                        <i data-lucide="shield-question" class="w-3.5 h-3.5"></i> Play As White or Black
+                    </label>
+                    <div class="grid grid-cols-3 gap-3">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="side" value="white" checked class="peer sr-only">
+                            <div class="text-center bg-zinc-950 border border-zinc-800 text-zinc-400 peer-checked:bg-white peer-checked:text-black peer-checked:border-white rounded-xl py-3 text-xs transition-all font-mono">
+                                White ♘
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="side" value="random" class="peer sr-only">
+                            <div class="text-center bg-zinc-950 border border-zinc-800 text-zinc-400 peer-checked:bg-white peer-checked:text-black peer-checked:border-white rounded-xl py-3 text-xs transition-all font-mono">
+                                Random ❖
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="side" value="black" class="peer sr-only">
+                            <div class="text-center bg-zinc-950 border border-zinc-800 text-zinc-400 peer-checked:bg-white peer-checked:text-black peer-checked:border-white rounded-xl py-3 text-xs transition-all font-mono">
+                                Black ♞
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Custom mid-game and learn scenarios info (Initially hidden) -->
+                <div id="extra-scenario-details" class="p-4 bg-zinc-900/60 rounded-xl border border-zinc-800 text-zinc-400 text-xs leading-relaxed hidden space-y-2">
+                    <p class="font-semibold text-zinc-300">Scenario Initialization Payload Loaded:</p>
+                    <p class="font-mono text-zinc-500">FEN: r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3</p>
+                </div>
+
+                <!-- Deploy / Start Match Button -->
+                <button type="submit" class="w-full bg-white hover:bg-zinc-200 text-black py-4 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 tracking-wide mt-8 shadow-xl">
+                    <i data-lucide="rocket" class="w-4 h-4"></i> Initialize & Launch Arena
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Quick Info Modal (General Purpose) -->
+    <div id="quick-info-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md opacity-0 pointer-events-none transition-all duration-300 flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl w-full max-w-md border border-zinc-800 p-8 transform scale-95 transition-all duration-300 relative" onclick="event.stopPropagation()">
+            <button onclick="closeQuickModal()" class="absolute top-6 right-6 text-zinc-500 hover:text-white transition-colors duration-200">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <div class="text-center py-4">
+                <div id="info-icon-container" class="mx-auto w-12 h-12 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-white mb-4">
+                    <!-- Icon injected programmatically -->
+                </div>
+                <h3 id="quick-info-title" class="text-xl font-bold text-white tracking-tight">System Info</h3>
+                <p id="quick-info-body" class="text-zinc-400 text-sm font-light leading-relaxed mt-4">Standard dialog placeholder text.</p>
+                <button onclick="closeQuickModal()" class="mt-8 px-6 py-2 bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-300 rounded-xl text-sm transition-all duration-200">
+                    Acknowledge
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="relative z-10 w-full max-w-7xl mx-auto px-6 py-12 border-t border-zinc-900 text-center md:flex md:justify-between md:text-left text-zinc-500 text-xs space-y-4 md:space-y-0">
+        <div>
+            &copy; 2026 Gemini AI Chess Arena. All neural connections active.
+        </div>
+        <div class="flex justify-center gap-6">
+            <a href="#" class="hover:text-zinc-300 transition-colors">Privacy Protocol</a>
+            <a href="#" class="hover:text-zinc-300 transition-colors">Engine Diagnostics</a>
+            <a href="#" class="hover:text-zinc-300 transition-colors">Neural Architecture</a>
+        </div>
+    </footer>
+
+    <script>
+        // High-fidelity minimalist SVG Pieces Library
+        const SVG_PIECES = {
+            'w': {
+                'p': `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 select-none drop-shadow"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.85 3.87 2.22 5.19C15.22 26.73 13 29.61 13 33h19c0-3.39-2.22-6.27-5.22-6.81 1.37-1.32 2.22-3.16 2.22-5.19 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#f4f4f5" stroke="#18181b" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+                'r': `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 select-none drop-shadow"><path d="M9 39h27V35H9v4zm3-25v18h21V14H12zm2-5h5v3h-5V9zm8 0h5v3h-5V9zm8 0h5v3h-5V9z" fill="#f4f4f5" stroke="#18181b" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+                'n': `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 select-none drop-shadow"><path d="M22 10c-5 0-9 4-9 9 0 3 .5 5 1.5 7.5L13 32h18c3-10 1-17-9-22zm-3 8c1 0 1.5-.5 1.5-1.5s-.5-1.5-1.5-1.5-1.5.5-1.5 1.5.5 1.5 1.5 1.5z" fill="#f4f4f5" stroke="#18181b" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+                'b': `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 select-none drop-shadow"><path d="M9 36h27c0-6-4-11-9-17 3-3 3-6 1-9-3-4-8-4-11 0-2 3-2 6 1 9-5 6-9 11-9 17zm13.5-18v8m-4-4h8" fill="#f4f4f5" stroke="#18181b" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
+                'q': `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 select-none drop-shadow"><path d="M9 37h27L39 18l-6 10-10.5-18L12 28l-6-10 3 19z" fill="#f4f4f5" stroke="#18181b" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="6" cy="18" r="1.5" fill="#f4f4f5" stroke="#18181b"/><circle cx="12" cy="28" r="1.5" fill="#f4f4f5" stroke="#18181b"/><circle cx="22.5" cy="10" r="1.5" fill="#f4f4f5" stroke="#18181b"/><circle cx="33" cy="28" r="1.5" fill="#f4f4f5" stroke="#18181b"/><circle cx="39" cy="18" r="1.5" fill="#f4f4f5" stroke="#18181b"/></svg>`,
+                'k': `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 select-none drop-shadow"><path d="M12 36h21c0-5-3-10-8-12 4-3 5-7 3-10-3-4-9-4-12 0-2 3-1 7 3 10-5 2-8 7-8 12zm10.5-22v8m-4-4h8" fill="#f4f4f5" stroke="#18181b" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 10h9M22.5 6v7" stroke="#18181b" stroke-width="1.5"/></svg>`
+            },
+            'b': {
+                'p': `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 select-none drop-shadow"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.85 3.87 2.22 5.19C15.22 26.73 13 29.61 13 33h19c0-3.39-2.22-6.27-5.22-6.81 1.37-1.32 2.22-3.16 2.22-5.19 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#27272a" stroke="#a1a1aa" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+                'r': `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 select-none drop-shadow"><path d="M9 39h27V35H9v4zm3-25v18h21V14H12zm2-5h5v3h-5V9zm8 0h5v3h-5V9zm8 0h5v3h-5V9z" fill="#27272a" stroke="#a1a1aa" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+                'n': `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 select-none drop-shadow"><path d="M22 10c-5 0-9 4-9 9 0 3 .5 5 1.5 7.5L13 32h18c3-10 1-17-9-22zm-3 8c1 0 1.5-.5 1.5-1.5s-.5-1.5-1.5-1.5-1.5.5-1.5 1.5.5 1.5 1.5 1.5z" fill="#27272a" stroke="#a1a1aa" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+                'b': `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 select-none drop-shadow"><path d="M9 36h27c0-6-4-11-9-17 3-3 3-6 1-9-3-4-8-4-11 0-2 3-2 6 1 9-5 6-9 11-9 17zm13.5-18v8m-4-4h8" fill="#27272a" stroke="#a1a1aa" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
+                'q': `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 select-none drop-shadow"><path d="M9 37h27L39 18l-6 10-10.5-18L12 28l-6-10 3 19z" fill="#27272a" stroke="#a1a1aa" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="6" cy="18" r="1.5" fill="#27272a" stroke="#a1a1aa"/><circle cx="12" cy="28" r="1.5" fill="#27272a" stroke="#a1a1aa"/><circle cx="22.5" cy="10" r="1.5" fill="#27272a" stroke="#a1a1aa"/><circle cx="33" cy="28" r="1.5" fill="#27272a" stroke="#a1a1aa"/><circle cx="39" cy="18" r="1.5" fill="#27272a" stroke="#a1a1aa"/></svg>`,
+                'k': `<svg viewBox="0 0 45 45" class="w-4/5 h-4/5 select-none drop-shadow"><path d="M12 36h21c0-5-3-10-8-12 4-3 5-7 3-10-3-4-9-4-12 0-2 3-1 7 3 10-5 2-8 7-8 12zm10.5-22v8m-4-4h8" fill="#27272a" stroke="#a1a1aa" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 10h9M22.5 6v7" stroke="#a1a1aa" stroke-width="1.5"/></svg>`
+            }
+        };
+
+        // UI View toggling
+        function showView(viewId) {
+            const views = ['homepage-view', 'arena-view'];
+            views.forEach(id => {
+                const element = document.getElementById(id);
+                if (id === viewId) {
+                    element.classList.remove('hidden');
+                    setTimeout(() => element.classList.remove('opacity-0'), 50);
+                } else {
+                    element.classList.add('opacity-0');
+                    element.classList.add('hidden');
+                }
+            });
+        }
+
+        function backToHomepage() {
+            showView('homepage-view');
+        }
+
+        // Config Modal States & Customizations
+        const arenaConfig = {
+            anonymous: {
+                tag: 'Casual Game Mode',
+                title: 'Anonymous Battle Setup',
+                desc: 'Play instantly. Select which Gemini model to use as your sparring partner.',
+                showOpponent: false,
+                showTime: true,
+                showSide: true,
+                scenario: false
+            },
+            direct: {
+                tag: 'Custom Matching Lobby',
+                title: 'Direct Battle Challenge',
+                desc: 'Generate a unique room. Select opponent AI models or customize play parameters.',
+                showOpponent: true,
+                showTime: true,
+                showSide: true,
+                scenario: false
+            },
+            spectate: {
+                tag: 'Model vs Model Spec',
+                title: 'Spectator Battle Console',
+                desc: 'Prepare the spectator client. Tune in to an automated duel between chosen systems.',
+                showOpponent: true,
+                showTime: false,
+                showSide: false,
+                scenario: false
+            },
+            learn: {
+                tag: 'AI Neural Tutor',
+                title: 'Coaching Classroom Mode',
+                desc: 'Choose Gemini model settings. The engine evaluates every placement during live play.',
+                showOpponent: false,
+                showTime: true,
+                showSide: true,
+                scenario: true
+            },
+            midgame: {
+                tag: 'Scenario Simulator',
+                title: 'Random Mid-Game Deployer',
+                desc: 'Spawns an analytical challenge from classic games for deep problem solving.',
+                showOpponent: false,
+                showTime: true,
+                showSide: true,
+                scenario: true
+            }
+        };
+
+        let currentMode = 'anonymous';
+
+        // Opens dynamic configuration window
+        function openArenaSetup(mode) {
+            currentMode = mode;
+            const config = arenaConfig[mode];
+            if (!config) return;
+
+            // Update DOM text
+            document.getElementById('arena-tag').textContent = config.tag;
+            document.getElementById('arena-title').textContent = config.title;
+            document.getElementById('arena-description').textContent = config.desc;
+
+            // Dynamic Form UI configuration
+            const secondaryModel = document.getElementById('secondary-model-container');
+            const timeControls = document.getElementById('time-controls-container');
+            const sideControls = document.getElementById('side-controls-container');
+            const extraScenarios = document.getElementById('extra-scenario-details');
+
+            if (config.showOpponent) secondaryModel.classList.remove('hidden');
+            else secondaryModel.classList.add('hidden');
+
+            if (config.showTime) timeControls.classList.remove('hidden');
+            else timeControls.classList.add('hidden');
+
+            if (config.showSide) sideControls.classList.remove('hidden');
+            else sideControls.classList.add('hidden');
+
+            if (config.scenario) extraScenarios.classList.remove('hidden');
+            else extraScenarios.classList.add('hidden');
+
+            // Open Modal Transition
+            const modal = document.getElementById('arena-config-modal');
+            modal.classList.remove('pointer-events-none', 'opacity-0');
+            modal.children[0].classList.remove('scale-95');
+            modal.children[0].classList.add('scale-100');
+        }
+
+        // Closes Configuration modal
+        function closeArenaSetup() {
+            const modal = document.getElementById('arena-config-modal');
+            modal.classList.add('pointer-events-none', 'opacity-0');
+            modal.children[0].classList.remove('scale-100');
+            modal.children[0].classList.add('scale-95');
+        }
+
+        // Handles the Arena Form Deployment trigger
+        function handleArenaLaunch(event) {
+            event.preventDefault();
+            const model = document.getElementById('gemini-model-select').options[document.getElementById('gemini-model-select').selectedIndex].text;
+            const oppModel = document.getElementById('gemini-secondary-model-select').value;
+            const side = document.querySelector('input[name="side"]:checked')?.value || 'white';
+            const timer = document.querySelector('input[name="time-control"]:checked')?.value || 'blitz';
+
+            closeArenaSetup();
+
+            // Setup state labels
+            document.getElementById('stats-mode-display').textContent = arenaConfig[currentMode].title;
+            document.getElementById('stats-model-display').textContent = model.split('—')[0].trim();
+            
+            let timeText = 'Untimed';
+            if (timer === 'bullet') timeText = '1 min + 0s';
+            if (timer === 'blitz') timeText = '3 min + 2s';
+            if (timer === 'rapid') timeText = '10 min + 0s';
+            document.getElementById('stats-time-display').textContent = timeText;
+
+            // Set opponent information
+            document.getElementById('opponent-name').textContent = currentMode === 'spectate' ? oppModel : 'Gemini 2.5 Flash Bot';
+
+            // Show beautiful loading toast sequence
+            showToast('info', 'Connecting to Arena Channels...', 'Establishing state synchronization protocol...');
+            
+            setTimeout(() => {
+                showView('arena-view');
+                initChessGame(side, currentMode);
+                showToast('success', 'Arena Sandbox Initiated', 'Clean canvas chessboard generated.');
+            }, 1000);
+        }
+
+        // Direct stream setup shortcut for spectator trigger
+        function launchSpectatorMode() {
+            showToast('info', 'Initializing Spectator Grid...', 'Streaming real-time AI vs AI calculation nodes.');
+            setTimeout(() => {
+                document.getElementById('stats-mode-display').textContent = 'Spectator Mode';
+                document.getElementById('stats-model-display').textContent = 'Gemini 2.5 Flash';
+                document.getElementById('stats-time-display').textContent = 'Live Feed Stream';
+                document.getElementById('opponent-name').textContent = 'Deepmind Grandmaster';
+                
+                showView('arena-view');
+                initChessGame('white', 'spectate');
+                showToast('success', 'Live Stream Feed Open', 'Syncing to active grandmaster duel sandbox.');
+            }, 800);
+        }
+
+        // Modular Toasts system
+        function showToast(type, title, text) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colorClass = type === 'success' ? 'border-emerald-500/50 bg-emerald-950/20' : 'border-zinc-800 bg-zinc-950/80';
+            const iconClass = type === 'success' ? 'text-emerald-400' : 'text-zinc-400';
+            const iconName = type === 'success' ? 'check-circle' : 'info';
+
+            toast.className = `glass-panel rounded-2xl p-4 border ${colorClass} shadow-2xl flex gap-3 transform translate-y-4 opacity-0 transition-all duration-300`;
+            toast.innerHTML = `
+                <div class="${iconClass} shrink-0 mt-0.5">
+                    <i data-lucide="${iconName}" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h4 class="text-sm font-semibold text-white">${title}</h4>
+                    <p class="text-xs text-zinc-400 mt-1 font-light">${text}</p>
+                </div>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            // Force reflow and transition in
+            setTimeout(() => {
+                toast.classList.remove('translate-y-4', 'opacity-0');
+            }, 50);
+
+            // Cleanup toast automatically
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 5000);
+        }
+
+        // Generic modular info modal trigger
+        function showQuickModal(type) {
+            const titleEl = document.getElementById('quick-info-title');
+            const bodyEl = document.getElementById('quick-info-body');
+            const iconContainer = document.getElementById('info-icon-container');
+
+            if (type === 'leaderboard') {
+                titleEl.textContent = 'Arena Leaderboard';
+                bodyEl.innerHTML = `
+                    <div class="space-y-3 text-left mt-4 font-mono text-xs text-zinc-300">
+                        <div class="flex justify-between border-b border-zinc-900 pb-1.5 font-bold"><span>System Player</span> <span>Elo</span></div>
+                        <div class="flex justify-between border-b border-zinc-900 pb-1.5"><span>1. Gemini 2.5 Pro</span> <span class="text-white">3512</span></div>
+                        <div class="flex justify-between border-b border-zinc-900 pb-1.5"><span>2. Gemini 1.5 Pro</span> <span class="text-white">3314</span></div>
+                        <div class="flex justify-between border-b border-zinc-900 pb-1.5"><span>3. Gemini 2.5 Flash</span> <span class="text-white">3210</span></div>
+                        <div class="flex justify-between"><span>4. Human Contenders (Best)</span> <span class="text-white">2840</span></div>
+                    </div>
+                `;
+                iconContainer.innerHTML = '<i data-lucide="trophy" class="w-6 h-6"></i>';
+            } else if (type === 'api-status') {
+                titleEl.textContent = 'Neural Engine Status';
+                bodyEl.innerHTML = `
+                    <div class="space-y-4 text-xs text-zinc-400 text-left">
+                        <p>All Google Gemini model pathways are authenticated and responsive.</p>
+                        <ul class="space-y-1 font-mono text-zinc-500">
+                            <li>• gemini-2.5-flash-preview: <span class="text-emerald-400">ONLINE (118ms)</span></li>
+                            <li>• gemini-2.5-pro-preview: <span class="text-emerald-400">ONLINE (224ms)</span></li>
+                            <li>• gemini-1.5-pro: <span class="text-emerald-400">ONLINE (190ms)</span></li>
+                        </ul>
+                    </div>
+                `;
+                iconContainer.innerHTML = '<i data-lucide="activity" class="w-6 h-6"></i>';
+            }
+
+            // Create Icons
+            lucide.createIcons();
+
+            // Transition
+            const modal = document.getElementById('quick-info-modal');
+            modal.classList.remove('pointer-events-none', 'opacity-0');
+            modal.children[0].classList.remove('scale-95');
+            modal.children[0].classList.add('scale-100');
+        }
+
+        function closeQuickModal() {
+            const modal = document.getElementById('quick-info-modal');
+            modal.classList.add('pointer-events-none', 'opacity-0');
+            modal.children[0].classList.remove('scale-100');
+            modal.children[0].classList.add('scale-95');
+        }
+
+        // Close modals when clicking on background backdrop
+        window.onclick = function(event) {
+            const configModal = document.getElementById('arena-config-modal');
+            const quickModal = document.getElementById('quick-info-modal');
+            if (event.target === configModal) {
+                closeArenaSetup();
+            }
+            if (event.target === quickModal) {
+                closeQuickModal();
+            }
+        };
+
+
+        /**************************************************************
+         * CORE CHESS ARENA LOGIC & GRAPHICS INTERFACES
+         **************************************************************/
+        let game = null;
+        let selectedSquare = null;
+        let playerSide = 'white'; // 'white' or 'black' or 'random'
+        let boardFlipped = false;
+        let currentLevelMode = 'anonymous';
+
+        // Timer references
+        let whiteSeconds = 600;
+        let blackSeconds = 600;
+        let activeTimerInterval = null;
+
+        /**
+         * Initialize the Chess Game environment
+         */
+        function initChessGame(side, levelMode) {
+            // Stop prior timers
+            if (activeTimerInterval) clearInterval(activeTimerInterval);
+
+            // Set up chess.js engine state
+            game = new Chess();
+            currentLevelMode = levelMode;
+
+            // Manage player side configurations
+            if (side === 'random') {
+                playerSide = Math.random() > 0.5 ? 'white' : 'black';
+            } else {
+                playerSide = side;
+            }
+            boardFlipped = playerSide === 'black';
+
+            // Setup Scenarios configurations
+            if (levelMode === 'midgame') {
+                // Load classical Bobby Fischer or Kasparov midgame scenario FEN position
+                const scenarios = [
+                    'r1bqk2r/pp2bppp/2n1pn2/2pp4/3P4/2PBPN2/PP1N1PPP/R1BQK2R w KQkq - 4 7', // Queen's Gambit Declined
+                    'r1bq1rk1/ppp2ppp/2n1pn2/1B1p4/3P4/2P1PN2/PP3PPP/RN1QK2R w KQ - 4 7',    // Nimzo-Indian variation
+                    '3r2k1/p4p1p/1p4p1/3Bq3/8/1P5P/P4QP1/3R2K1 b - - 0 28'                   // Tactical Endgame
+                ];
+                const randomFen = scenarios[Math.floor(Math.random() * scenarios.length)];
+                game.load(randomFen);
+                showToast('info', 'Tactical Scenario Deployed', 'Analysing current balance positions...');
+            }
+
+            // UI Label details
+            document.getElementById('player-side-display').textContent = playerSide;
+            document.getElementById('coach-ai-panel').classList.toggle('hidden', levelMode !== 'learn');
+
+            // Reset turn colors / flags
+            updateTurnIndicators();
+            resetTimers();
+            startTimerCountdown();
+
+            // Clear history terminal notation panel
+            document.getElementById('notation-grid').innerHTML = '';
+            document.getElementById('empty-move-notice').classList.remove('hidden');
+            document.getElementById('notation-grid').classList.add('hidden');
+            document.getElementById('move-counter').textContent = '0 Moves';
+
+            // Render Board UI
+            renderChessboard();
+        }
+
+        /**
+         * Dynamic responsive grid renderer with SVG piece assets
+         */
+        function renderChessboard() {
+            const boardContainer = document.getElementById('chessboard');
+            boardContainer.innerHTML = '';
+
+            // Generate sequence based on board flipped orientation
+            const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            const ranks = [8, 7, 6, 5, 4, 3, 2, 1];
+
+            const visualRanks = boardFlipped ? ranks.slice().reverse() : ranks;
+            const visualFiles = boardFlipped ? files.slice().reverse() : files;
+
+            // Highlight possible destinations of a selected piece
+            const legalMoves = selectedSquare ? game.moves({ square: selectedSquare, verbose: true }) : [];
+
+            visualRanks.forEach((rank) => {
+                visualFiles.forEach((file) => {
+                    const squareCode = file + rank;
+                    const piece = game.get(squareCode);
+
+                    // Dynamic background square styles
+                    const isLight = (file.charCodeAt(0) - 97 + rank) % 2 !== 0;
+                    const squareBg = isLight 
+                        ? 'bg-zinc-800/40 text-zinc-600' 
+                        : 'bg-zinc-950/80 text-zinc-700';
+
+                    const squareDiv = document.createElement('div');
+                    squareDiv.className = `board-square ${squareBg} aspect-square flex items-center justify-center relative transition-colors duration-150`;
+                    squareDiv.dataset.square = squareCode;
+
+                    // Add Coordinate indicators (Files bottom-row, ranks left-column)
+                    const isBottomRow = rank === (boardFlipped ? 8 : 1);
+                    const isLeftColumn = file === (boardFlipped ? 'h' : 'a');
+
+                    if (isBottomRow) {
+                        const fileSpan = document.createElement('span');
+                        fileSpan.className = 'absolute bottom-0.5 right-1 text-[8px] font-mono select-none opacity-50';
+                        fileSpan.textContent = file;
+                        squareDiv.appendChild(fileSpan);
+                    }
+                    if (isLeftColumn) {
+                        const rankSpan = document.createElement('span');
+                        rankSpan.className = 'absolute top-0.5 left-1 text-[8px] font-mono select-none opacity-50';
+                        rankSpan.textContent = rank;
+                        squareDiv.appendChild(rankSpan);
+                    }
+
+                    // Selected highlights
+                    if (selectedSquare === squareCode) {
+                        squareDiv.classList.add('ring-2', 'ring-white/60', 'bg-zinc-700/50', 'z-10');
+                    }
+
+                    // Render chess piece SVG
+                    if (piece) {
+                        const pieceMarkup = SVG_PIECES[piece.color][piece.type];
+                        if (pieceMarkup) {
+                            const pieceWrapper = document.createElement('div');
+                            pieceWrapper.className = 'chess-piece-svg w-full h-full flex items-center justify-center z-10';
+                            pieceWrapper.innerHTML = pieceMarkup;
+                            squareDiv.appendChild(pieceWrapper);
+                        }
+                    }
+
+                    // Draw Legal Move Indicator dot
+                    const matchingMove = legalMoves.find(m => m.to === squareCode);
+                    if (matchingMove) {
+                        const dotDiv = document.createElement('div');
+                        if (piece) {
+                            // If it's a capture, draw a beautiful corner frame indicator
+                            dotDiv.className = 'absolute inset-0 border-2 border-red-500/50 rounded-lg m-1 z-20 pointer-events-none animate-pulse-slow';
+                        } else {
+                            // Standard moves indicator dot
+                            dotDiv.className = 'w-3 h-3 bg-white/40 rounded-full z-20 pointer-events-none';
+                        }
+                        squareDiv.appendChild(dotDiv);
+                    }
+
+                    // Register Square Interactions
+                    squareDiv.onclick = () => handleSquareClick(squareCode);
+
+                    boardContainer.appendChild(squareDiv);
+                });
+            });
+        }
+
+        /**
+         * Processes move triggers upon clicking board blocks
+         */
+        function handleSquareClick(square) {
+            const piece = game.get(square);
+            const legalMoves = selectedSquare ? game.moves({ square: selectedSquare, verbose: true }) : [];
+            const isValidDestination = legalMoves.some(m => m.to === square);
+
+            if (selectedSquare === square) {
+                // Deselect on second click
+                selectedSquare = null;
+                renderChessboard();
+                return;
+            }
+
+            if (isValidDestination) {
+                // Execute Turn move via chess.js
+                const targetMove = legalMoves.find(m => m.to === square);
+                
+                // Promotion default handling: Always promote to queen for simplicity in minimal UI
+                const isPromotion = targetMove.flags.includes('p');
+                const moveResult = game.move({
+                    from: selectedSquare,
+                    to: square,
+                    promotion: isPromotion ? 'q' : undefined
+                });
+
+                if (moveResult) {
+                    selectedSquare = null;
+                    onMoveExecuted(moveResult);
+                }
+            } else if (piece && piece.color === playerSide[0]) {
+                // Selecting player owned pieces
+                selectedSquare = square;
+                renderChessboard();
+            } else {
+                // Misclick or clicking invalid cells
+                selectedSquare = null;
+                renderChessboard();
+            }
+        }
+
+        /**
+         * State post-processing routines (Timer updates, AI mover trigger, Check/Mates)
+         */
+        function onMoveExecuted(move) {
+            renderChessboard();
+            updateNotationHistory();
+            updateTurnIndicators();
+
+            // Tactical Tutor Coaching feedback triggers (Learn AI)
+            if (currentLevelMode === 'learn') {
+                triggerCoachingInsight(move);
+            }
+
+            // Check game over triggers
+            if (game.in_checkmate()) {
+                const winner = game.turn() === 'w' ? 'Black' : 'White';
+                showToast('success', 'Checkmate!', `${winner} claims absolute victory.`);
+                stopTimers();
+                return;
+            } else if (game.in_draw() || game.in_stalemate()) {
+                showToast('info', 'Match Drawn', 'Deadlock resolved via absolute balance.');
+                stopTimers();
+                return;
+            } else if (game.in_check()) {
+                showToast('info', 'Check Alert', 'Protect your king core immediately.');
+            }
+
+            // Trigger AI automated response moves (Simulated Chess AI responses)
+            if (game.turn() !== playerSide[0]) {
+                setTimeout(executeAIResponseMove, 600);
+            }
+        }
+
+        /**
+         * Triggered when Gemini opponent model "calculates" and executes a legal reply
+         */
+        function executeAIResponseMove() {
+            const possibleMoves = game.moves();
+            if (possibleMoves.length === 0) return;
+
+            // Basic minimax representation: Select a weighted move or capture if present
+            // To make the AI bot fun to play, let's filter captures or checks first, else pick random
+            const detailedMoves = game.moves({ verbose: true });
+            const captureMoves = detailedMoves.filter(m => m.flags.includes('c'));
+            const checkMoves = detailedMoves.filter(m => m.san.includes('+'));
+            
+            let selectedAIMove = null;
+            if (checkMoves.length > 0 && Math.random() > 0.4) {
+                selectedAIMove = checkMoves[Math.floor(Math.random() * checkMoves.length)];
+            } else if (captureMoves.length > 0 && Math.random() > 0.3) {
+                selectedAIMove = captureMoves[Math.floor(Math.random() * captureMoves.length)];
+            } else {
+                selectedAIMove = detailedMoves[Math.floor(Math.random() * detailedMoves.length)];
+            }
+
+            if (selectedAIMove) {
+                const moveResult = game.move(selectedAIMove);
+                if (moveResult) {
+                    renderChessboard();
+                    updateNotationHistory();
+                    updateTurnIndicators();
+
+                    // Check Game Over again
+                    if (game.in_checkmate()) {
+                        showToast('info', 'Defeat', 'AI model claims victory over humanity.');
+                        stopTimers();
+                    } else if (game.in_draw()) {
+                        showToast('info', 'Deadlock Match', 'Stalemate reached.');
+                        stopTimers();
+                    }
+                }
+            }
+        }
+
+        /**
+         * Dynamic system flip orientation button
+         */
+        function flipBoard() {
+            boardFlipped = !boardFlipped;
+            renderChessboard();
+            showToast('info', 'Board Orientation Flipped', `Viewing board from ${boardFlipped ? 'Black' : 'White'}'s view.`);
+        }
+
+        /**
+         * Live terminal-style scroll notation panel
+         */
+        function updateNotationHistory() {
+            const history = game.history({ verbose: true });
+            const notationGrid = document.getElementById('notation-grid');
+            const emptyNotice = document.getElementById('empty-move-notice');
+            
+            document.getElementById('move-counter').textContent = `${history.length} Moves`;
+
+            if (history.length > 0) {
+                emptyNotice.classList.add('hidden');
+                notationGrid.classList.remove('hidden');
+            }
+
+            // Group moves by pairs
+            notationGrid.innerHTML = '';
+            for (let i = 0; i < history.length; i += 2) {
+                const moveNumber = Math.floor(i / 2) + 1;
+                const whiteMove = history[i].san;
+                const blackMove = history[i + 1] ? history[i + 1].san : '';
+
+                const moveNumSpan = document.createElement('div');
+                moveNumSpan.className = 'text-zinc-600 font-mono';
+                moveNumSpan.textContent = `${moveNumber}. ${whiteMove}`;
+
+                const blackMoveSpan = document.createElement('div');
+                blackMoveSpan.className = 'text-zinc-400 font-mono text-right';
+                blackMoveSpan.textContent = blackMove;
+
+                notationGrid.appendChild(moveNumSpan);
+                notationGrid.appendChild(blackMoveSpan);
+            }
+
+            // Auto-scroll to latest moves
+            const logContainer = document.getElementById('move-log-container');
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        /**
+         * Live Coach suggestions (Simulated feedback engines for "Learn from AI")
+         */
+        function triggerCoachingInsight(lastMove) {
+            const coachBox = document.getElementById('coach-hint-box');
+            const pieceNames = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
+            const san = lastMove.san;
+            
+            const standardInsights = [
+                `Interesting play with ${san}. This coordinates well, establishing solid territorial pressure over critical files.`,
+                `Analyzing ${san}: This move reinforces defense nodes in the central structure. Watch for potential opponent flanking files.`,
+                `${san} deployed. Keep an eye on space control constraints. Dynamic options are opening up around the center grid.`
+            ];
+
+            coachBox.textContent = standardInsights[Math.floor(Math.random() * standardInsights.length)];
+            coachBox.classList.add('text-emerald-300');
+            setTimeout(() => coachBox.classList.remove('text-emerald-300'), 500);
+        }
+
+        /**
+         * Control turn indicators light systems
+         */
+        function updateTurnIndicators() {
+            const turn = game ? game.turn() : 'w';
+            const statusDisplay = document.getElementById('game-status-display');
+            const opponentDot = document.getElementById('opponent-indicator-dot');
+            const playerDot = document.getElementById('player-indicator-dot');
+
+            const isWhiteActive = turn === 'w';
+            statusDisplay.textContent = isWhiteActive ? "White's Turn" : "Black's Turn";
+
+            if (playerSide === 'white') {
+                playerDot.className = isWhiteActive ? 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse' : 'w-2 h-2 rounded-full bg-zinc-800';
+                opponentDot.className = !isWhiteActive ? 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse' : 'w-2 h-2 rounded-full bg-zinc-800';
+            } else {
+                playerDot.className = !isWhiteActive ? 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse' : 'w-2 h-2 rounded-full bg-zinc-800';
+                opponentDot.className = isWhiteActive ? 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse' : 'w-2 h-2 rounded-full bg-zinc-800';
+            }
+        }
+
+        /**
+         * Timers configurations
+         */
+        function resetTimers() {
+            whiteSeconds = 600;
+            blackSeconds = 600;
+            updateTimerLabels();
+        }
+
+        function updateTimerLabels() {
+            const formatTime = (seconds) => {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${mins}:${secs.toString().padStart(2, '0')}`;
+            };
+
+            const oppTime = playerSide === 'white' ? blackSeconds : whiteSeconds;
+            const playerTime = playerSide === 'white' ? whiteSeconds : blackSeconds;
+
+            document.getElementById('opponent-timer').textContent = formatTime(oppTime);
+            document.getElementById('player-timer').textContent = formatTime(playerTime);
+        }
+
+        function startTimerCountdown() {
+            activeTimerInterval = setInterval(() => {
+                if (!game) return;
+                const turn = game.turn();
+                
+                if (turn === 'w') {
+                    if (whiteSeconds > 0) whiteSeconds--;
+                } else {
+                    if (blackSeconds > 0) blackSeconds--;
+                }
+
+                updateTimerLabels();
+
+                // Handle Timeout Flag falls
+                if (whiteSeconds === 0 || blackSeconds === 0) {
+                    clearInterval(activeTimerInterval);
+                    const winner = whiteSeconds === 0 ? 'Black' : 'White';
+                    showToast('info', 'Time Out!', `${winner} wins on time control bounds.`);
+                }
+            }, 1000);
+        }
+
+        function stopTimers() {
+            if (activeTimerInterval) clearInterval(activeTimerInterval);
+        }
+
+        /**
+         * Resign Match triggers
+         */
+        function resignMatch() {
+            stopTimers();
+            showToast('info', 'Match Terminated', 'You resigned the match. Opponent claims victory.');
+            setTimeout(() => {
+                backToHomepage();
+            }, 1500);
+        }
+
+        /**
+         * Offer draw triggers
+         */
+        function offerDraw() {
+            showToast('info', 'Evaluating Draw Proposal', 'Engine calculates state parity... Proposal accepted. Drawn match.');
+            stopTimers();
+            setTimeout(() => {
+                backToHomepage();
+            }, 1500);
+        }
+    </script>
+</body>
+</html>
